@@ -19,10 +19,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+ui = ["streamlit>=1.40"]
+dev = ["pytest", "streamlit>=1.40"]
 
 [project.scripts]
 support-bot = "customer_support_bot.cli:main"
+support-bot-ui = "customer_support_bot.cli:ui"
 
 [tool.setuptools.packages.find]
 include = ["customer_support_bot*"]

@@ -46,6 +46,23 @@ Set `SUPPORT_BOT_DATA_DIR` to keep the database somewhere other than `./data`.
 
 When the bot wants to change a booking, it pauses: type `y` to approve, or type a reason to refuse and it will continue with your feedback.
 
+## Web UI
+
+A Streamlit page for trying the agent out:
+
+```bash
+pip install -e ".[ui]"
+support-bot-ui              # opens http://localhost:8501
+```
+
+- Chat with any of the four graphs; switch graph, model or passenger in the sidebar.
+- See every tool call and its result, and which specialist assistant is active (Part 4).
+- Approve or deny booking changes with buttons, or turn on auto-approve.
+- Step through the tutorial conversation with **Next tutorial question**.
+- The **Database view** shows the passenger's flights and bookings as they change.
+
+API keys missing from the environment can be entered in the sidebar. The page only listens on `localhost`; pass `--server.address 0.0.0.0` to expose it on your network.
+
 ## The four parts
 
 1. **Zero-shot agent:** one assistant with every tool, no confirmation.
@@ -58,6 +75,8 @@ When the bot wants to change a booking, it pauses: type `y` to approve, or type 
 ```
 customer_support_bot/
 ├── cli.py              command line, chat loop, approval prompts
+├── ui.py               Streamlit web UI
+├── conversation.py     helpers shared by the CLI and UI (config, approvals)
 ├── db.py               database download, date shifting, connect()
 ├── assistant.py        LLM, assistant node, tool nodes with error fallback
 ├── prompts.py          system prompts for every assistant
@@ -77,7 +96,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-The tests check the tools and graph construction against a temporary copy of the database, without calling any API. They need the database backup, so run the bot once first.
+The tests check the tools, the graphs and the web UI (with a scripted fake model) against a temporary copy of the database, without calling any API. They need the database backup, so run the bot once first.
 
 ## Changes from the tutorial
 

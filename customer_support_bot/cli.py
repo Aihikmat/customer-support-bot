@@ -18,15 +18,11 @@ import argparse
 import getpass
 import os
 import sys
-import uuid
-
-from langchain_core.messages import ToolMessage
 
 from .assistant import DEFAULT_MODEL, make_llm
+from .conversation import DEFAULT_PASSENGER, denial_input, new_config, pending_tool_calls
 from .db import setup_db
 from .graphs import BUILDERS
-
-DEFAULT_PASSENGER = "3442 587242"
 
 tutorial_questions = [
     "Hi there, what time is my flight?",
@@ -73,8 +69,8 @@ def run_turn(graph, question: str, config: dict, _printed: set, auto_approve: bo
     events = graph.stream({"messages": ("user", question)}, config, stream_mode="values")
     for event in events:
         print_event(event, _printed)
-    snapshot = graph.get_state(config)
-    while snapshot.next:
+    pending = pending_tool_calls(graph, config)
+    while pending:
         # We have an interrupt! The agent is trying to use a tool, and the user can approve or deny it.
         # Typically you would stream the output to a UI, and the frontend would trigger
         # a new run via an API call once the user has decided.
@@ -91,26 +87,10 @@ def run_turn(graph, question: str, config: dict, _printed: set, auto_approve: bo
             # Just continue
             events = graph.stream(None, config, stream_mode="values")
         else:
-            # Satisfy the tool invocation by
-            # providing instructions on the requested changes / change of mind.
-            # Fixed: answer every pending tool call, not only the first one.
-            pending = snapshot.values["messages"][-1].tool_calls
-            events = graph.stream(
-                {
-                    "messages": [
-                        ToolMessage(
-                            tool_call_id=tc["id"],
-                            content=f"API call denied by user. Reasoning: '{user_input}'. Continue assisting, accounting for the user's input.",
-                        )
-                        for tc in pending
-                    ]
-                },
-                config,
-                stream_mode="values",
-            )
+            events = graph.stream(denial_input(pending, user_input), config, stream_mode="values")
         for event in events:
             print_event(event, _printed)
-        snapshot = graph.get_state(config)
+        pending = pending_tool_calls(graph, config)
 
 
 def _require_env(var: str) -> None:
@@ -140,15 +120,7 @@ def main() -> None:
 
     setup_db(reset=args.reset)
     graph = BUILDERS[args.part](make_llm(args.model))
-    config = {
-        "configurable": {
-            # The passenger_id is used in our flight tools to
-            # fetch the user's flight information
-            "passenger_id": args.passenger,
-            # Checkpoints are accessed by thread_id
-            "thread_id": str(uuid.uuid4()),
-        }
-    }
+    config = new_config(args.passenger)
     print(f"Part {args.part}, model {args.model}, passenger {args.passenger!r}")
 
     _printed: set = set()
@@ -168,6 +140,20 @@ def main() -> None:
             break
         if question:
             run_turn(graph, question, config, _printed, args.yes)
+
+
+def ui() -> None:
+    """Launch the Streamlit web UI (`support-bot-ui`)."""
+    from pathlib import Path
+
+    from streamlit.web import cli as streamlit_cli
+
+    args = sys.argv[1:]
+    # The page can use your API keys, so only listen on this machine unless asked otherwise
+    if not any(a.startswith("--server.address") for a in args):
+        args = ["--server.address=localhost", *args]
+    sys.argv = ["streamlit", "run", str(Path(__file__).with_name("ui.py")), *args]
+    sys.exit(streamlit_cli.main())
 
 
 if __name__ == "__main__":
