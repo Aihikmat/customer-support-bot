@@ -1,7 +1,0 @@
-langgraph>=1.2
-langchain-core>=1.9
-langchain-anthropic>=1.9
-langchain-tavily>=0.2
-openai>=3.0
-numpy
-requests

@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "customer-support-bot"
+version = "0.1.0"
+description = "LangGraph customer support bot for a fictional airline, using Claude"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "langgraph>=1.2",
+    "langchain-core>=1.9",
+    "langchain-anthropic>=1.9",
+    "langchain-tavily>=0.2",
+    "openai>=3.0",
+    "numpy",
+    "requests",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+support-bot = "customer_support_bot.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["customer_support_bot*"]
